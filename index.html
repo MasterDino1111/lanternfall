@@ -225,7 +225,7 @@ function mkShim(){const sh={conn:null,remote:{},open:false,peers(){return sh.ope
  attach(c,cb){sh.conn=c;sh.remote={};const go=()=>{sh.open=true;if(cb)cb()};c.open?go():c.on('open',go);c.on('data',d=>{if(d&&typeof d=='object')Object.assign(sh.remote,d)});c.on('close',()=>{sh.open=false});c.on('error',()=>{sh.open=false})}};return sh}
 function webHost(){if(!WEB||ROLE!='solo'||peer)return;
  const A='ABCDEFGHJKMNPQRSTUVWXYZ',code=Array.from({length:5},()=>A[Math.random()*A.length|0]).join('');
- try{peer=new Peer('lf-'+code)}catch(e){peer=null;return}
+ try{peer=new LFPeer('lf-'+code)}catch(e){peer=null;return}
  pend('Erstelle Koop-Code...');
  peer.on('error',e=>{PEND='';alert('Koop-Verbindung fehlgeschlagen ('+(e&&e.type||'Fehler')+'). Bitte nochmal versuchen.');try{peer.destroy()}catch(_){}peer=null;if(ROLE=='host')leave()});
  peer.on('open',()=>{PEND='';HCODE=code;try{document.title='Lanternfall - Koop-Code '+code}catch(e){}ROLE='host';init();S.st='lobby';play('start');room=mkHub();
@@ -237,7 +237,7 @@ function mkHub(){const hub={conns:[],peers(){return hub.conns.filter(c=>c.open&&
   c.on('data',d=>{if(d&&typeof d=='object')c.lf=Object.assign(c.lf||{},d)});c.on('close',rm);c.on('error',rm);c.on('open',()=>{try{c.send({role:'host'})}catch(e){}})}};return hub}
 function webJoin(c0){if(!WEB||ROLE!='solo'||peer)return;
  const code=(c0||prompt('Code des Hosts eingeben (5 Buchstaben).\nDer Host sieht ihn gross oben im Spiel, nachdem er auf "Koop hosten" geklickt hat.')||'').trim().toUpperCase();if(!code)return;JCODE=code;
- try{peer=new Peer()}catch(e){peer=null;return}
+ try{peer=new LFPeer()}catch(e){peer=null;return}
  pend('Verbinde...');
  peer.on('error',e=>{PEND='';alert('Verbindung fehlgeschlagen - ist der Code richtig und der Host online?');try{peer.destroy()}catch(_){}peer=null;if(ROLE=='guest')leave()});
  peer.on('open',()=>{const sh=mkShim(),c=peer.connect('lf-'+code,{serialization:'json'});
@@ -585,7 +585,7 @@ function fgApply(u){if(S.fgs)S.fgs.used=1;S.fg=0;
  if(u=='Laterne schmieden')S.gl.lantern++;else if(u=='Amulett schmieden')S.gl.amulet++;else if(u=='Stiefel schmieden')S.gl.boots++;
  else if(u=='Trankvorrat')put('potion');else if(u=='Bombenpaket')put('bomb');else if(u=='Herzkristall'){S.maxhp++;S.hp++}
  say('Gegenstand verbessert!');if(S.fgs)addFx(S.fgs.x,S.fgs.y,24,'#f2c14e',100);S.st='play'}
-const UPA=UP.concat(CURK,['Laterne schmieden','Amulett schmieden','Stiefel schmieden','Trankvorrat','Bombenpaket','Herzkristall']),VER='2026-12-19a';let VMIS=false;
+const UPA=UP.concat(CURK,['Laterne schmieden','Amulett schmieden','Stiefel schmieden','Trankvorrat','Bombenpaket','Herzkristall']),VER='2026-12-19b';let VMIS=false;
 function sendAct(o){act=Object.assign({n:++actN},o)}
 function placeTile(c,b){S.sel=b;S.tiles[K(c)]=b;play('button');if(b==3||b==8)S.stands.push({x:c[0]*TS+TS/2,y:c[1]*TS+TS/2,used:0,sh:b==8?1:0});
  for(let i=0;i<(b==4?3:1);i++)S.chests.push({x:c[0]*TS+40+Math.random()*(TS-80),y:c[1]*TS+40+Math.random()*(TS-80),o:0});S.st='play'}
@@ -3478,7 +3478,7 @@ function startNew(){const rk=S&&S.ranked&&ROLE=='solo'&&ACC;if(rk){UI=null;start
 var SPECZ=0,SPEC=0,SPECT=0,SPECHOST=0,JCODE='',SPECN=0;
 // Zuschauer verbindet sich wie ein Gast, spielt aber nicht mit
 function webSpec(code){if(!WEB||peer){toast('Zuschauen geht gerade nicht');return}code=String(code||'').toUpperCase();if(!/^[A-Z]{5}$/.test(code))return;
- try{peer=new Peer()}catch(e){peer=null;return}pend('Verbinde zum Zuschauen...');
+ try{peer=new LFPeer()}catch(e){peer=null;return}pend('Verbinde zum Zuschauen...');
  peer.on('error',e=>{PEND='';toast('Zuschauen fehlgeschlagen - ist dein Freund noch im Spiel?');try{peer.destroy()}catch(_){}peer=null;if(SPEC)leave()});
  peer.on('open',()=>{const sh=mkShim(),c=peer.connect('lf-'+code,{serialization:'json'});
   sh.attach(c,()=>{PEND='';ROLE='guest';SPEC=1;SPECT=0;init();S.st='wait';got=0;lastSeq=-1;S.q={x:S.p.x,y:S.p.y,hp:0,inv:0,k:9};lastRecv=performance.now();STALE=false;room=sh;sh.presence({role:'spec',id:MYID,nm:String(ACC||'Zuschauer').slice(0,10)});play('start');toast('Du schaust zu - Pfeiltasten = Spieler wechseln, Esc = verlassen')})})}
@@ -3499,7 +3499,7 @@ addEventListener('keydown',e=>{if(!SPEC)return;const kk=e.key.toLowerCase();if(C
  e.preventDefault();e.stopImmediatePropagation()},true);
 // Spieler, dem zugeschaut wird: sein Lauf wird im Hintergrund geteilt (ohne Neustart)
 function specHostStart(cb){if(ROLE=='host'&&HCODE){cb&&cb(HCODE);return}if(!WEB||peer||ROLE!='solo'){cb&&cb('');return}
- const A='ABCDEFGHJKMNPQRSTUVWXYZ',code=Array.from({length:5},()=>A[Math.random()*A.length|0]).join('');let p;try{p=new Peer('lf-'+code)}catch(e){cb&&cb('');return}peer=p;
+ const A='ABCDEFGHJKMNPQRSTUVWXYZ',code=Array.from({length:5},()=>A[Math.random()*A.length|0]).join('');let p;try{p=new LFPeer('lf-'+code)}catch(e){cb&&cb('');return}peer=p;
  p.on('error',()=>{if(peer===p){try{p.destroy()}catch(_){}peer=null;if(SPECHOST){SPECHOST=0;HCODE='';ROLE='solo';room=null}}cb&&cb('');cb=null});
  p.on('open',()=>{if(peer!==p)return;HCODE=code;ROLE='host';SPECHOST=1;room=mkHub();p.on('connection',c=>room.add(c));cb&&cb(code);cb=null})}
 function specHostStop(){if(!SPECHOST)return;SPECHOST=0;try{peer&&peer.destroy()}catch(e){}peer=null;room=null;HCODE='';if(ROLE=='host')ROLE='solo'}
@@ -5208,6 +5208,278 @@ function scPaste(){try{navigator.clipboard.readText().then(t=>{if(!FORM)return;F
 {const o=accDraw;accDraw=function(){o();if(SCR&&S.st=='menu'&&FORM&&FORM.m=='code'){ubtn(325,234,145,20,'Einfuegen',inR(325,234,145,20),'#ffd76e')}}}
 // eingegebenen Code nicht mehr filtern (Rettung braucht ihn roh)
 {const o=addTxt;addTxt=function(t){if(FORM&&FORM.f=='code'){FORM.v.code=((FORM.v.code||'')+t).slice(0,5000000);FORM.err='';return}return o(t)}}
+
+// ===================== Lanternfall Online: Cloud, Rangliste, Tages-Challenge, Tutorial, Controller, Koop-Relay =====================
+var SB_URL='https://jtwliichxazdvcipuket.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp0d2xpaWNoeGF6ZHZjaXB1a2V0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTg1NDYsImV4cCI6MjExMjQ5NDU0Nn0.LIavfgnRiBfcXYjPG7TbHOVdEPFaauIAAgHMLGM-YTk';
+function T(de,en){try{return curLang()=='en'?en:de}catch(e){return de}}
+function lfEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function sbRpc(fn,args,opt){const r=await fetch(SB_URL+'/rest/v1/rpc/'+fn,Object.assign({method:'POST',headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args||{})},opt||{}));
+ if(!r.ok)throw new Error('http '+r.status);return r.json()}
+function lfDay(off){const d=new Date(Date.now()+(off||0)*864e5);return d.toISOString().slice(0,10)}
+function lfOnlineOk(){return typeof fetch=='function'&&location.protocol!='file:'||true}
+
+// ---------- DOM-Fenster (fuer Eingaben auf Handy und PC) ----------
+(function(){const st=document.createElement('style');st.textContent=`
+#lfm{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(6,3,16,.72);font:14px/1.35 ui-monospace,Menlo,Consolas,monospace;color:#f4f1e8}
+#lfm .bx{background:#17102c;border:2px solid #f2c14e;box-shadow:0 0 0 4px #0a0618,0 10px 40px rgba(0,0,0,.6);width:min(560px,94vw);max-height:92vh;overflow:auto;padding:16px 18px;box-sizing:border-box}
+#lfm h2{margin:0 0 8px;color:#f2c14e;font-size:20px;letter-spacing:1px}#lfm p{margin:6px 0;color:#d8d0e8}#lfm .sm{font-size:12px;color:#a89cc0}
+#lfm input{width:100%;box-sizing:border-box;background:#000;color:#fff;border:1px solid #777;padding:9px;font:inherit;margin:4px 0 8px}#lfm input:focus{border-color:#f2c14e;outline:none}
+#lfm button{background:#000;color:#fff;border:1px solid #fff;padding:9px 12px;font:inherit;cursor:pointer;margin:4px 6px 4px 0}#lfm button:hover,#lfm button:focus{background:#3d2e5c;border-color:#f2c14e;outline:none}
+#lfm button.go{color:#ffd76e;border-color:#f2c14e}#lfm button.dn{color:#ff8098}#lfm .row{display:flex;flex-wrap:wrap;align-items:center}
+#lfm .tabs button{margin:0 4px 8px 0;padding:6px 10px}#lfm .tabs button.on{background:#f2c14e;color:#17102c}
+#lfm table{width:100%;border-collapse:collapse;font-size:13px}#lfm td,#lfm th{padding:4px 5px;text-align:left;border-bottom:1px solid #2b2140;white-space:nowrap}#lfm th{color:#f2c14e;font-weight:normal}
+#lfm tr.me td{background:#3d2e5c;color:#fff}#lfm .err{color:#ff8098;min-height:18px}#lfm .ok{color:#7ee08a}#lfm .x{float:right;margin:-4px -6px 0 0}
+#lfm .cmp{display:flex;gap:10px;flex-wrap:wrap}#lfm .cmp>div{flex:1;min-width:200px;border:1px solid #555;padding:8px}`;document.head.appendChild(st)})();
+var LFM=null;
+function lfOpen(html,onClose){lfClose(true);const d=document.createElement('div');d.id='lfm';d.innerHTML='<div class="bx">'+html+'</div>';
+ for(const ev of['keydown','keyup','keypress','paste','pointerdown','wheel'])d.addEventListener(ev,e=>{e.stopPropagation();if(ev=='keydown'&&e.key=='Escape'){lfClose();e.preventDefault()}});
+ d.addEventListener('pointerdown',e=>{if(e.target===d)lfClose()});document.body.appendChild(d);LFM={el:d,onClose};try{down=false;keys={}}catch(e){}
+ setTimeout(()=>{const f=d.querySelector('input,button.go,button');if(f&&!('ontouchstart' in window))f.focus()},30);return d}
+function lfClose(silent){if(!LFM)return;const m=LFM;LFM=null;m.el.remove();if(!silent&&m.onClose)m.onClose()}
+function lfQ(s){return LFM&&LFM.el.querySelector(s)}
+
+// ===================== 1) CLOUD-SPIELSTAND =====================
+var LFC=null;try{LFC=JSON.parse(localStorage.getItem('lanternfall_cloud')||'null')}catch(e){}
+function lfcSave(){try{if(LFC)localStorage.setItem('lanternfall_cloud',JSON.stringify(LFC));else localStorage.removeItem('lanternfall_cloud')}catch(e){}}
+function lfPack(name){const A=ACCS.a[name];if(!A)return '';const m=name===ACC&&META?META:A.meta;const j=JSON.stringify({n:name,p:A.pin||'',m,r:A.run||null});
+ const n=new TextEncoder().encode(j).length,b=scB64(lzwC(j)),body=n.toString(36)+'.'+b;return 'LF2-'+body+'-'+hs(body)}
+function lfStats(m){m=m||{};const st=m.st||{};return{souls:Math.floor(m.souls||0),best:Math.floor(m.best||0),runs:st.runs||0,kills:m.kc||st.kills||0,nodes:Object.keys(m.nodes||{}).length}}
+function lfStatHtml(m,title){const s=lfStats(m);return '<div><b>'+title+'</b><br>'+T('Seelen','Souls')+': '+s.souls.toLocaleString()+'<br>'+T('Rekord','Best')+': '+fmt(s.best)+'<br>'+T('Läufe','Runs')+': '+s.runs+'<br>Kills: '+Number(s.kills).toLocaleString()+'<br>'+T('Skill-Felder','Skill nodes')+': '+s.nodes+'</div>'}
+var LFCAPPLY=0,LFCT=null,LFCBUSY=0;
+function lfcApply(j,at){LFCAPPLY=1;try{if(!j.n)j.n='Cloud';const n=String(j.n).slice(0,12);ACCS.a[n]={pin:j.p||'',meta:j.m,run:j.r||null};
+  if(S&&S.st=='menu'||!ACC||ACC===n)login(n,1);saveAccs();LFC.link=n;LFC.at=at;LFC.dirty=0;lfcSave()}finally{LFCAPPLY=0}}
+async function lfcUpload(quiet,keep){if(!LFC||!LFC.link||!ACCS.a[LFC.link]||LFCBUSY)return false;LFCBUSY=1;
+ try{const data=lfPack(LFC.link);const opt=keep&&data.length<60000?{keepalive:true}:null;const r=await sbRpc('lf_cloud_save',{p_name:LFC.n,p_pass:LFC.p,p_data:data},opt);
+  if(r&&r.ok){LFC.at=r.at;LFC.dirty=0;LFC.last=Date.now();lfcSave();if(!quiet)toast(T('Cloud: gesichert','Cloud: saved'));return true}
+  if(r&&(r.err=='wrong'||r.err=='nouser')){toast(T('Cloud: Passwort falsch - bitte neu anmelden','Cloud: wrong password - log in again'));LFC.bad=1;lfcSave()}
+  else if(!quiet)toast(T('Cloud: Sichern ging nicht','Cloud: saving failed'));return false}
+ catch(e){if(!quiet)toast(T('Cloud: keine Verbindung','Cloud: no connection'));return false}finally{LFCBUSY=0}}
+function lfcDirty(){if(LFCAPPLY||!LFC||LFC.bad||!LFC.link||ACC!==LFC.link)return;LFC.dirty=1;lfcSave();clearTimeout(LFCT);LFCT=setTimeout(()=>lfcUpload(true),15000)}
+{const o=saveAccs;saveAccs=function(fn){const r=o.apply(this,arguments);try{lfcDirty()}catch(e){}return r}}
+addEventListener('visibilitychange',()=>{if(document.visibilityState=='hidden'&&LFC&&LFC.dirty)lfcUpload(true,true)});
+addEventListener('pagehide',()=>{if(LFC&&LFC.dirty)lfcUpload(true,true)});
+// beim Start: neuen Stand vom Server holen
+async function lfcBoot(){if(!LFC||!LFC.n||LFC.bad)return;let r;try{r=await sbRpc('lf_cloud_load',{p_name:LFC.n,p_pass:LFC.p})}catch(e){return}
+ if(!r||!r.ok){if(r&&(r.err=='wrong'||r.err=='nouser')){LFC.bad=1;lfcSave();toast(T('Cloud: Passwort falsch - bitte neu anmelden','Cloud: wrong password - log in again'))}return}
+ if(!r.data){if(ACC){LFC.link=LFC.link||ACC;lfcSave();lfcUpload(true)}return}
+ if(r.at===LFC.at){if(LFC.dirty)lfcUpload(true);return}
+ const j=rsDecode(r.data);if(!j||!j.m)return;
+ const wait=()=>{if(!S||S.st!='menu'||SCR&&FORM){setTimeout(wait,1500);return}
+  if(LFC.dirty&&ACCS.a[j.n]){lfcConflict(j,r.at);return}lfcApply(j,r.at);toast(T('Cloud: neuster Spielstand geladen','Cloud: latest save loaded'))};wait()}
+function lfcConflict(j,at){const loc=ACCS.a[j.n];lfOpen('<h2>'+T('Welcher Spielstand?','Which save?')+'</h2><p>'+T('Auf dem Server und auf diesem Gerät gibt es verschiedene Staende von','The server and this device have different saves for')+' <b>'+lfEsc(j.n)+'</b>.</p>'+
+ '<div class="cmp">'+lfStatHtml(j.m,T('Cloud (Server)','Cloud (server)'))+lfStatHtml(j.n===ACC?META:loc.meta,T('Dieses Gerät','This device'))+'</div>'+
+ '<div class="row" style="margin-top:10px"><button class="go" id="c1">'+T('Cloud-Stand nehmen','Use cloud save')+'</button><button id="c2">'+T('Geräte-Stand behalten','Keep this device')+'</button></div>');
+ lfQ('#c1').onclick=()=>{lfcApply(j,at);lfClose(true);toast(T('Cloud-Stand geladen','Cloud save loaded'))};
+ lfQ('#c2').onclick=()=>{LFC.link=j.n;LFC.at=at;lfcSave();lfClose(true);lfcUpload(false)}}
+function lfCloudUI(){const on=LFC&&LFC.n&&!LFC.bad;
+ if(!on){lfOpen('<button class="x" id="cx">X</button><h2>☁ Cloud-'+T('Spielstand','save')+'</h2><p>'+T('Mit einem Cloud-Konto ist dein Spielstand auf jedem Gerät und Browser automatisch da - ohne Speichercode.','With a cloud account your progress is on every device and browser automatically - no save code needed.')+'</p>'+
+  '<label>'+T('Cloud-Name','Cloud name')+'</label><input id="cn" maxlength="16" autocomplete="username" value="'+lfEsc(LFC&&LFC.n||ACC||'')+'">'+
+  '<label>'+T('Passwort (mind. 6 Zeichen)','Password (min. 6 characters)')+'</label><input id="cp" type="password" maxlength="100" autocomplete="current-password">'+
+  '<p class="sm">'+T('Nimm ein Passwort, das du sonst nirgends brauchst. Es wird auf diesem Gerät gemerkt.','Use a password you do not use anywhere else. It is remembered on this device.')+'</p><div class="err" id="ce"></div>'+
+  '<div class="row"><button class="go" id="cl">'+T('Anmelden','Log in')+'</button><button id="cr">'+T('Neues Cloud-Konto','New cloud account')+'</button></div>');
+  lfQ('#cx').onclick=()=>lfClose();const go=async reg=>{const n=lfQ('#cn').value.trim(),p=lfQ('#cp').value,E=lfQ('#ce');E.textContent='...';
+   if(!ACC&&reg){E.textContent=T('Wähle zuerst einen Spieler (Konto) aus','Pick a player account first');return}
+   try{if(reg){const r=await sbRpc('lf_cloud_register',{p_name:n,p_pass:p});if(!r.ok){E.textContent={name:T('Name: 3-16 Buchstaben/Zahlen','Name: 3-16 letters/numbers'),pass:T('Passwort zu kurz','Password too short'),taken:T('Diesen Namen gibt es schon','Name already taken')}[r.err]||r.err;return}
+     LFC={n:r.name,p,link:ACC,at:null,dirty:1};lfcSave();await lfcUpload(true);lfClose(true);toast(T('Cloud-Konto erstellt - alles wird gesichert','Cloud account created - everything is saved'));return}
+    const r=await sbRpc('lf_cloud_load',{p_name:n,p_pass:p});
+    if(!r.ok){E.textContent={nouser:T('Diesen Cloud-Namen gibt es nicht','No such cloud name'),wrong:T('Passwort falsch','Wrong password'),locked:T('Zu viele Versuche - warte 10 Minuten','Too many tries - wait 10 minutes')}[r.err]||r.err;return}
+    LFC={n:n.toLowerCase(),p,link:ACC,at:r.at,dirty:0};lfcSave();
+    if(!r.data){if(ACC){LFC.link=ACC;lfcSave();await lfcUpload(true)}lfClose(true);toast(T('Angemeldet - Spielstand hochgeladen','Logged in - save uploaded'));return}
+    const j=rsDecode(r.data);if(!j||!j.m){E.textContent=T('Cloud-Daten kaputt','Cloud data broken');return}
+    const loc=ACCS.a[j.n];if(loc&&JSON.stringify(lfStats(loc.meta))!==JSON.stringify(lfStats(j.m))){lfcConflict(j,r.at);return}
+    lfcApply(j,r.at);lfClose(true);toast(T('Cloud-Spielstand von ','Cloud save of ')+j.n+T(' geladen',' loaded'))}
+   catch(e){E.textContent=T('Keine Verbindung zum Server','No connection to the server')}};
+  lfQ('#cl').onclick=()=>go(0);lfQ('#cr').onclick=()=>go(1);lfQ('#cp').addEventListener('keydown',e=>{if(e.key=='Enter')go(0)});return}
+ const t=LFC.last?new Date(LFC.last).toLocaleString():(LFC.at?new Date(LFC.at).toLocaleString():'-');
+ lfOpen('<button class="x" id="cx">X</button><h2>☁ Cloud</h2><p>'+T('Angemeldet als','Logged in as')+' <b>'+lfEsc(LFC.n)+'</b>'+(LFC.link?' - '+T('Spieler','player')+' <b>'+lfEsc(LFC.link)+'</b>':'')+'</p>'+
+  '<p class="sm">'+T('Zuletzt gesichert','Last saved')+': '+lfEsc(t)+(LFC.dirty?' <span class="err">('+T('Änderungen noch nicht gesichert','unsaved changes')+')</span>':' <span class="ok">✓</span>')+'</p>'+
+  '<p class="sm">'+T('Dein Spielstand wird automatisch gesichert. Auf einem anderen Gerät: hier mit dem gleichen Namen und Passwort anmelden.','Your progress is saved automatically. On another device: log in here with the same name and password.')+'</p><div class="err" id="ce"></div>'+
+  '<div class="row"><button class="go" id="cs">'+T('Jetzt sichern','Save now')+'</button><button id="cg">'+T('Vom Server laden','Load from server')+'</button>'+(ACC&&ACC!==LFC.link?'<button id="ck">'+T('Mit','Link to')+' '+lfEsc(ACC)+' '+T('verbinden','')+'</button>':'')+'<button class="dn" id="co">'+T('Abmelden','Log out')+'</button></div>');
+ lfQ('#cx').onclick=()=>lfClose();
+ lfQ('#cs').onclick=async()=>{lfQ('#ce').textContent='...';const ok=await lfcUpload(false);if(LFM)lfCloudUI()};
+ lfQ('#cg').onclick=async()=>{const E=lfQ('#ce');E.textContent='...';try{const r=await sbRpc('lf_cloud_load',{p_name:LFC.n,p_pass:LFC.p});if(!r.ok||!r.data){E.textContent=T('Nichts auf dem Server','Nothing on the server');return}const j=rsDecode(r.data);if(j&&j.m){lfcApply(j,r.at);lfClose(true);toast(T('Cloud-Stand geladen','Cloud save loaded'))}}catch(e){E.textContent=T('Keine Verbindung','No connection')}};
+ const k=lfQ('#ck');if(k)k.onclick=()=>{LFC.link=ACC;LFC.dirty=1;lfcSave();lfcUpload(false).then(()=>{if(LFM)lfCloudUI()})};
+ lfQ('#co').onclick=()=>{LFC=null;lfcSave();lfClose(true);toast(T('Von der Cloud abgemeldet','Logged out of cloud'))}}
+setTimeout(lfcBoot,2500);
+
+// Knopf im Hauptmenue und im Konto-Fenster
+function lfMenuBtns(){return[{x:6,y:30,w:120,h:18,t:'☁ Cloud'+(LFC&&LFC.n&&!LFC.bad?' ✓':''),f:lfCloudUI}]}
+{const o=menuClick;menuClick=function(){if(!UI&&!SCR&&!LFM){for(const b of lfMenuBtns())if(inR(b.x,b.y,b.w,b.h)){play('button');b.f();return}}return o.apply(this,arguments)}}
+{const o=drawMenu;drawMenu=function(){o.apply(this,arguments);if(SCR)return;for(const b of lfMenuBtns()){const hv=inR(b.x,b.y,b.w,b.h);g.fillStyle=hv?'#3d2e5c':'rgba(10,6,24,.85)';g.fillRect(b.x,b.y,b.w,b.h);g.strokeStyle=hv?'#f2c14e':(LFC&&LFC.n&&!LFC.bad?'#7ee08a':'#9fd8ff');g.strokeRect(b.x+.5,b.y+.5,b.w-1,b.h-1);g.font='10px monospace';txt(b.t,b.x+b.w/2-g.measureText(b.t).width/2,b.y+13,'#fff',10)}}}
+{const o=accAt;accAt=function(){if(!FORM&&inR(402,96,84,16))return{cloud:1};return o()}}
+{const o=accClick;accClick=function(){if(!FORM&&inR(402,96,84,16)){play('button');lfCloudUI();return}return o()}}
+{const o=accDraw;accDraw=function(){o();if(SCR&&S.st=='menu'&&!FORM){const hv=inR(402,96,84,16);ubtn(402,96,84,16,'',hv);g.font='10px monospace';const t='☁ Cloud';txt(t,444-g.measureText(t).width/2,108,LFC&&LFC.n&&!LFC.bad?'#7ee08a':'#9fd8ff',10)}}}
+
+// ===================== 4+5) TAGES-CHALLENGE + ONLINE-RANGLISTE =====================
+var LFRAND0=Math.random,LFDAILY=null;
+function lfHash(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function lfSeedOn(day){let a=lfHash('lanternfall-'+day);Math.random=function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function lfSeedOff(){Math.random=LFRAND0}
+setInterval(()=>{try{if(Math.random!==LFRAND0&&(!S||!S.daily||S.st=='menu'||S.ended))lfSeedOff()}catch(e){}},400);
+function lfUid(){if(META&&!META.uid){META.uid='u'+LFRAND0().toString(36).slice(2,10);saveMeta()}return META&&META.uid}
+function lfStartDaily(){if(!ACC){toast(T('Wähle zuerst einen Spieler','Pick a player first'));return}lfUid();lfClose(true);const day=lfDay(),d0=DIFF;DIFF=1;lfSeedOn(day);ROLE='solo';startSolo();S.daily=day;DIFF=d0;
+ toast(T('Tages-Challenge ','Daily challenge ')+day+' - '+T('alle spielen die gleiche Welt!','everyone plays the same world!'))}
+function lfPts(){const df=DF[S.df??1]||DF[1];return Math.floor((S.t/10+S.kills/4+S.lvl*3+(S.bk||0)*30)*(df.rw||1))}
+async function lfSubmit(){try{if(ROLE=='guest'||SPEC||!ACC||!META||(typeof XW!='undefined'&&XW)||S.t<10)return;const uid=lfUid();if(!uid)return;
+  const base={p_uid:uid,p_name:String(ACC).slice(0,14),p_diff:S.df??1,p_pts:lfPts(),p_time:Math.floor(S.t),p_kills:S.kills|0,p_lvl:S.lvl|0,p_skin:(typeof mySkin=='function'?mySkin():'std')};
+  const daily=S.daily&&S.daily==lfDay();
+  await sbRpc('lf_submit',Object.assign({p_mode:'solo',p_day:lfDay()},base));
+  if(daily){await sbRpc('lf_submit',Object.assign({p_mode:'daily',p_day:S.daily},base));const L=await sbRpc('lf_top',{p_mode:'daily',p_day:S.daily,p_limit:100});const i=L.findIndex(r=>r.uid===uid);
+   toast(T('Tages-Challenge: ','Daily challenge: ')+(i>=0?T('Platz ','rank ')+(i+1)+' / '+L.length:T('eingetragen','submitted')))}}catch(e){}}
+{const o=endRun;endRun=function(){const was=S&&S.ended;const r=o.apply(this,arguments);if(!was&&S&&S.ended){lfSubmit();if(LFC&&LFC.dirty){clearTimeout(LFCT);LFCT=setTimeout(()=>lfcUpload(true),3000)}}return r}}
+var LFTAB='daily';
+async function lfBoard(tab){LFTAB=tab||LFTAB;const day=LFTAB=='yest'?lfDay(-1):lfDay();
+ lfOpen('<button class="x" id="bx">X</button><h2>🏆 '+T('Tages-Challenge & Rangliste','Daily challenge & leaderboard')+'</h2>'+
+  '<div class="tabs"><button id="t1" class="'+(LFTAB=='daily'?'on':'')+'">'+T('Heute','Today')+'</button><button id="t2" class="'+(LFTAB=='yest'?'on':'')+'">'+T('Gestern','Yesterday')+'</button><button id="t3" class="'+(LFTAB=='solo'?'on':'')+'">'+T('Allzeit-Bestenliste','All-time best')+'</button></div>'+
+  (LFTAB!='solo'?'<p>'+T('Jeden Tag gibt es eine neue Welt - für alle gleich, Schwierigkeit Normal. Wer am meisten Punkte schafft, steht oben. Dein bester Versuch zählt.','A new world every day - the same for everyone, Normal difficulty. Most points wins. Your best try counts.')+'</p>':'<p>'+T('Die besten Läufe aller Spieler (Überleben, alle Schwierigkeiten - schwerer gibt mehr Punkte).','The best runs of all players (survival, all difficulties - harder gives more points).')+'</p>')+
+  '<p class="sm">'+T('Punkte = Zeit/10 + Kills/4 + Level x3 + Bosse x30, mal Schwierigkeit','Points = time/10 + kills/4 + level x3 + bosses x30, times difficulty')+(LFTAB!='solo'?' &middot; '+T('Tag','Day')+' '+day+' (UTC)':'')+'</p>'+
+  (LFTAB=='daily'?'<div class="row"><button class="go" id="bs">▶ '+T('Tages-Challenge spielen','Play daily challenge')+'</button></div>':'')+
+  '<div id="bl" style="margin-top:8px">'+T('Lade...','Loading...')+'</div>');
+ lfQ('#bx').onclick=()=>lfClose();lfQ('#t1').onclick=()=>lfBoard('daily');lfQ('#t2').onclick=()=>lfBoard('yest');lfQ('#t3').onclick=()=>lfBoard('solo');const bs=lfQ('#bs');if(bs)bs.onclick=lfStartDaily;
+ try{const L=await sbRpc('lf_top',{p_mode:LFTAB=='solo'?'solo':'daily',p_day:day,p_limit:50});const el=lfQ('#bl');if(!el)return;const me=META&&META.uid;
+  if(!L.length){el.innerHTML='<p>'+T('Noch niemand - sei der Erste!','Nobody yet - be the first!')+'</p>';return}
+  el.innerHTML='<table><tr><th>#</th><th>'+T('Name','Name')+'</th><th>'+T('Punkte','Points')+'</th><th>'+T('Zeit','Time')+'</th><th>Kills</th><th>Lv</th>'+(LFTAB=='solo'?'<th>'+T('Stufe','Diff')+'</th>':'')+'</tr>'+
+   L.map((r,i)=>'<tr class="'+(r.uid===me?'me':'')+'"><td>'+(i<3?['🥇','🥈','🥉'][i]:i+1)+'</td><td>'+lfEsc(r.name)+'</td><td>'+Number(r.pts).toLocaleString()+'</td><td>'+fmt(r.time_s)+'</td><td>'+Number(r.kills).toLocaleString()+'</td><td>'+r.lvl+'</td>'+(LFTAB=='solo'?'<td style="color:'+((DF[r.diff]||{}).c||'#fff')+'">'+lfEsc(tr((DF[r.diff]||{}).n||'?'))+'</td>':'')+'</tr>').join('')+'</table>'}
+ catch(e){const el=lfQ('#bl');if(el)el.innerHTML='<p class="err">'+T('Keine Verbindung zum Server.','No connection to the server.')+'</p>'}}
+{const o=mbs0;mbs0=function(){const b=o();b.splice(1,0,[T('Tages-Challenge','Daily Challenge'),true,()=>lfBoard('daily')]);return b}}
+// Tages-Challenge im HUD anzeigen
+function lfDailyHud(){if(!S||!S.daily||S.st!='play'||UI)return;const s='☀ '+T('TAGES-CHALLENGE','DAILY')+' '+S.daily.slice(5)+'  '+lfPts()+' '+T('Pkt','pts');g.font='bold 9px monospace';const w=g.measureText(s).width+14;g.fillStyle='rgba(10,6,24,.8)';g.fillRect(320-w/2,40,w,14);g.strokeStyle='#ffd76e';g.strokeRect(320-w/2+.5,40.5,w-1,13);txt(s,320-w/2+7,50,'#ffd76e',9)}
+
+// ===================== 6) TUTORIAL =====================
+var TUT=null,TUTK={};
+document.addEventListener('keydown',e=>{const k=(e.key||'').toLowerCase();TUTK[k]=1},true);
+function tutSteps(){const pad=LFPAD.on;return[
+ {t:pad?T('Linker Stick = laufen','Left stick = move'):T('Laufe mit WASD oder den Pfeiltasten','Move with WASD or the arrow keys'),done:s=>s.mv>90},
+ {t:pad?T('Rechter Stick = zielen (sonst zielt es automatisch). Deine Laterne schiesst von selbst!','Right stick = aim (or auto-aim). Your lantern shoots by itself!'):T('Ziele mit der Maus - deine Laterne schiesst von selbst!','Aim with the mouse - your lantern shoots by itself!'),done:s=>S.kills>=6},
+ {t:T('Sammle die leuchtenden Funken - sie geben Erfahrung','Collect the glowing sparks - they give XP'),done:s=>S.lvl>=2||s.tt>25},
+ {t:pad?T('A = ausweichen (kurz unverwundbar)','A = dash (briefly invincible)'):T('Leertaste = ausweichen (kurz unverwundbar)','Space = dash (briefly invincible)'),done:s=>TUTK[' ']||s.tt>14},
+ {t:pad?T('RT gedrückt halten = starker Schuss','Hold RT = strong shot'):T('Maustaste gedrückt halten = starker Schuss','Hold the mouse button = strong shot'),done:s=>s.held>.8||s.tt>14},
+ {t:pad?T('B = Lichtbombe, X = Heiltrank','B = light bomb, X = healing potion'):T('E = Lichtbombe, Q = Heiltrank','E = light bomb, Q = healing potion'),done:s=>TUTK.e||TUTK.q||s.tt>14},
+ {t:T('Ab und zu kommt ein Boss! Nach dem Lauf: Seelen im Skill-Baum ausgeben. Viel Glück!','Bosses show up from time to time! After the run: spend souls in the skill tree. Good luck!'),done:s=>s.tt>8}]}
+function tutTick(){try{if(!S||!ACC||!META||META.tut)return;if((META.st&&META.st.runs>0)){META.tut=1;return}
+ if(S.st!='play'||ROLE!='solo'||S.daily||(typeof XW!='undefined'&&XW)){return}
+ if(!TUT||TUT.rid!==S.rid){TUT={rid:S.rid,i:0,tt:0,mv:0,held:0,x:S.p.x,y:S.p.y,T:performance.now()};TUTK={}}
+ const now=performance.now(),dt=Math.min(.1,(now-TUT.T)/1000);TUT.T=now;if(UI)return;TUT.tt+=dt;TUT.mv+=Math.hypot(S.p.x-TUT.x,S.p.y-TUT.y);TUT.x=S.p.x;TUT.y=S.p.y;if(down)TUT.held+=dt;
+ const L=tutSteps();if(L[TUT.i].done(TUT)){TUT.i++;TUT.tt=0;TUT.held=0;TUTK={};try{play('twinkle',.5)}catch(e){}if(TUT.i>=L.length){META.tut=1;saveMeta();TUT=null}}}catch(e){}}
+function tutRect(){return[170,62,300,46]}
+function tutDraw(){if(!TUT||!S||S.st!='play'||UI||!META||META.tut||TUT.rid!==S.rid)return;const L=tutSteps(),st=L[TUT.i];if(!st)return;const[x,y,w,h]=tutRect(),T0=performance.now()/1000;
+ g.fillStyle='rgba(12,8,30,.9)';g.fillRect(x,y,w,h);g.strokeStyle='rgba(242,193,78,'+(.6+.4*Math.sin(T0*4))+')';g.lineWidth=2;g.strokeRect(x+1,y+1,w-2,h-2);g.lineWidth=1;
+ txt(T('TUTORIAL','TUTORIAL')+' '+(TUT.i+1)+'/'+L.length,x+8,y+12,'#f2c14e',9);const sk=T('überspringen X','skip X');g.font='9px monospace';txt(sk,x+w-8-g.measureText(sk).width,y+12,'#a89cc0',9);
+ const lines=(typeof wrapLines=='function')?null:null;g.font='10px monospace';const words=st.t.split(' ');let line='',yy=y+26;for(const wd of words){const tst=line?line+' '+wd:wd;if(g.measureText(tst).width>w-16){txt(line,x+8,yy,'#fff',10);line=wd;yy+=12}else line=tst}txt(line,x+8,yy,'#fff',10)}
+cv.addEventListener('pointerdown',e=>{if(!TUT||!S||S.st!='play'||UI||!META||META.tut)return;pos(e);const[x,y,w]=tutRect();if(inR(x+w-90,y,90,16)){META.tut=1;saveMeta();TUT=null;e.stopImmediatePropagation();e.preventDefault();toast(T('Tutorial übersprungen','Tutorial skipped'))}},true);
+setInterval(tutTick,100);
+{const o=touchDraw;touchDraw=function(){try{tutDraw();lfDailyHud();lfPadCursor()}catch(e){}return o.apply(this,arguments)}}
+
+// ===================== 3) CONTROLLER =====================
+var LFPAD={on:false,prev:[],held:{},moveK:{},last:0,cur:false,rep:{}};
+addEventListener('gamepadconnected',e=>{toast('🎮 '+T('Controller verbunden','Controller connected'));LFPAD.on=true});
+addEventListener('gamepaddisconnected',()=>{toast(T('Controller getrennt','Controller disconnected'))});
+addEventListener('pointermove',()=>{LFPAD.cur=false},true);addEventListener('keydown',e=>{if(e.isTrusted)LFPAD.on=false},true);
+function lfKey(k,dn){const key=k=='escape'?'Escape':k==' '?' ':k;document.dispatchEvent(new KeyboardEvent(dn?'keydown':'keyup',{key,bubbles:true,cancelable:true}));if(!dn)try{keys[k]=0}catch(e){}}
+function lfClickAt(x,y){const r=cv.getBoundingClientRect(),k=Math.min(r.width/640,r.height/360),cx=r.left+(r.width-640*k)/2+x*k,cy=r.top+(r.height-360*k)/2+y*k;
+ for(const t of['pointermove','pointerdown','pointerup'])cv.dispatchEvent(new PointerEvent(t,{clientX:cx,clientY:cy,button:0,buttons:t=='pointerdown'?1:0,pointerType:'mouse',isPrimary:true,bubbles:true,cancelable:true}));
+ cv.dispatchEvent(new MouseEvent('click',{clientX:cx,clientY:cy,bubbles:true}))}
+function lfInPlay(){return S&&S.st=='play'&&!UI&&!SCR&&!LFM&&!(typeof GBAG!='undefined'&&GBAG)}
+function lfMe(){return ROLE=='guest'&&typeof me!='undefined'?me:S.p}
+function lfPadCursor(){if(!LFPAD.cur||lfInPlay())return;const x=mouse.x,y=mouse.y;g.strokeStyle='#ffd76e';g.lineWidth=2;g.beginPath();g.arc(x,y,6,0,7);g.stroke();g.beginPath();g.moveTo(x-10,y);g.lineTo(x-4,y);g.moveTo(x+4,y);g.lineTo(x+10,y);g.moveTo(x,y-10);g.lineTo(x,y-4);g.moveTo(x,y+4);g.lineTo(x,y+10);g.stroke();g.lineWidth=1}
+// Knoepfe im Spiel (Standard-Belegung, Xbox-Namen)
+var LFMAP={0:' ',1:'e',2:'q',3:'r',4:'g',5:'b',8:'m',9:'escape',12:'i',13:'h',14:'v',15:'j'};
+function lfPadLoop(){requestAnimationFrame(lfPadLoop);let gp=null;try{const L=navigator.getGamepads?navigator.getGamepads():[];for(const p of L)if(p&&p.connected){gp=p;break}}catch(e){}if(!gp||!S)return;
+ const B=gp.buttons.map(b=>b&&(b.pressed||b.value>.5)),A=gp.axes,dz=v=>Math.abs(v)<.25?0:v,now=performance.now();const pr=i=>B[i]&&!LFPAD.prev[i];
+ if(B.some(Boolean)||A.some(v=>Math.abs(v)>.3)){LFPAD.on=true;LFPAD.last=now}
+ const lx=dz(A[0]||0),ly=dz(A[1]||0),rx=dz(A[2]||0),ry=dz(A[3]||0);
+ // DOM-Fenster: Fokus wandern, A = druecken, B = zu
+ if(LFM){const F=[...LFM.el.querySelectorAll('input,button')];let i=F.indexOf(document.activeElement);const step=d=>{i=(i+d+F.length)%F.length;F[i].focus()};
+  const up=pr(12)||(ly<-.6&&!LFPAD.rep.v),dn=pr(13)||(ly>.6&&!LFPAD.rep.v),lf=pr(14)||(lx<-.6&&!LFPAD.rep.h),rt=pr(15)||(lx>.6&&!LFPAD.rep.h);LFPAD.rep.v=Math.abs(ly)>.6;LFPAD.rep.h=Math.abs(lx)>.6;
+  if(up||lf)step(-1);if(dn||rt)step(1);if(pr(0)&&document.activeElement&&document.activeElement.tagName=='BUTTON')document.activeElement.click();if(pr(1))lfClose();LFPAD.prev=B;return}
+ if(lfInPlay()){
+  // laufen
+  const want={w:ly<-.3,s:ly>.3,a:lx<-.3,d:lx>.3};for(const k in want){if(want[k]&&!LFPAD.moveK[k]){keys[k]=1;LFPAD.moveK[k]=1}else if(!want[k]&&LFPAD.moveK[k]){keys[k]=0;LFPAD.moveK[k]=0}}
+  // zielen: rechter Stick, sonst naechster Gegner
+  const p=lfMe(),sx=p.x-CAMO.x,sy=p.y-CAMO.y;
+  if(rx||ry){const a=Math.atan2(ry,rx);mouse.x=cl(sx+Math.cos(a)*110,0,639);mouse.y=cl(sy+Math.sin(a)*110,0,359);LFPAD.cur=false}
+  else if(LFPAD.on&&now-LFPAD.last<60000){let best=null,bd=260*260;for(const e of S.en||[]){if(e.hp<=0)continue;const dx=e.x-p.x,dy=e.y-p.y,d=dx*dx+dy*dy;if(d<bd){bd=d;best=e}}if(best){mouse.x=cl(best.x-CAMO.x,0,639);mouse.y=cl(best.y-CAMO.y,0,359)}}
+  // starker Schuss
+  const rt=(gp.buttons[7]&&gp.buttons[7].value>.4)||B[7];if(rt!==LFPAD.held.rt){LFPAD.held.rt=rt;down=!!rt}
+  for(const i in LFMAP){if(pr(+i))lfKey(LFMAP[i],1);else if(!B[+i]&&LFPAD.prev[+i])lfKey(LFMAP[i],0)}
+  // Level-Auswahl mit Steuerkreuz geht auch im Spiel nicht -> 1/2/3 auf LB+Knopf
+ }else{
+  for(const k in LFPAD.moveK)if(LFPAD.moveK[k]){keys[k]=0;LFPAD.moveK[k]=0}if(LFPAD.held.rt){LFPAD.held.rt=false;down=false}
+  // Menue: Stick bewegt den Zeiger, A klickt, B = zurueck
+  const sp=(Math.abs(lx)>.9||Math.abs(rx)>.9?9:6);const mx=lx||rx,my=ly||ry;if(mx||my){mouse.x=cl(mouse.x+mx*sp,0,639);mouse.y=cl(mouse.y+my*sp,0,359);LFPAD.cur=true;
+   const r=cv.getBoundingClientRect(),k=Math.min(r.width/640,r.height/360);cv.dispatchEvent(new PointerEvent('pointermove',{clientX:r.left+(r.width-640*k)/2+mouse.x*k,clientY:r.top+(r.height-360*k)/2+mouse.y*k,pointerType:'mouse',bubbles:true}))}
+  const nudge=(dx,dy)=>{mouse.x=cl(mouse.x+dx,0,639);mouse.y=cl(mouse.y+dy,0,359);LFPAD.cur=true};if(pr(12))nudge(0,-23);if(pr(13))nudge(0,23);if(pr(14))nudge(-20,0);if(pr(15))nudge(20,0);
+  if(pr(0)){LFPAD.cur=true;lfClickAt(mouse.x,mouse.y)}
+  if(pr(1)||pr(9))lfKey('escape',1),setTimeout(()=>lfKey('escape',0),30);
+  if(S.st=='level'||(typeof pmOn=='function'&&pmOn())){if(pr(2))lfKey('1',1),lfKey('1',0);if(pr(3))lfKey('2',1),lfKey('2',0);if(pr(4))lfKey('3',1),lfKey('3',0)}
+ }
+ LFPAD.prev=B}
+requestAnimationFrame(lfPadLoop);
+
+// ===================== 7) KOOP: Ersatz-Verbindung ueber Supabase, falls PeerJS nicht klappt =====================
+var SBC=null,SBLIB=null;
+function sbLib(){if(SBLIB)return SBLIB;SBLIB=new Promise((res,rej)=>{if(window.supabase&&window.supabase.createClient){res(window.supabase);return}const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js';s.async=true;s.onload=()=>res(window.supabase);s.onerror=()=>{SBLIB=null;rej(new Error('lib'))};document.head.appendChild(s)});return SBLIB}
+async function sbClient(){if(SBC)return SBC;const L=await sbLib();SBC=L.createClient(SB_URL,SB_KEY,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:60}}});return SBC}
+if(typeof WEB!='undefined')setTimeout(()=>{if(WEB)sbLib().catch(()=>{})},4000);
+function lfEm(o){o._h={};o.on=(ev,f)=>{(o._h[ev]=o._h[ev]||[]).push(f);return o};o.off=()=>o;o._emit=(ev,...a)=>{for(const f of(o._h[ev]||[]).slice())try{f(...a)}catch(e){console.warn(e)}};return o}
+function lfRid(){return 'g'+LFRAND0().toString(36).slice(2,10)}
+// Host: hoert auf dem Kanal und macht pro Gast eine Verbindung
+async function relayHost(code,onConn){const sb=await sbClient(),ch=sb.channel('lfr-'+code,{config:{broadcast:{self:false,ack:false}}}),R={ch,conns:new Map(),q:[],sch:0,dead:false};
+ const out=m=>{try{ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}};
+ const flush=()=>{R.sch=0;const by=new Map();for(const[gid,d]of R.q){if(!by.has(d))by.set(d,[]);by.get(d).push(gid)}R.q=[];const open=[...R.conns.values()].filter(c=>c.open).length;
+  for(const[d,gs]of by)out({t:'d',to:gs.length>=open&&open>1?'*':gs,d})};
+ const mk=gid=>{const c=lfEm({open:false,peer:gid,label:'relay',seen:Date.now(),
+  send(d){if(!c.open)return;R.q.push([gid,d]);if(!R.sch){R.sch=1;queueMicrotask(flush)}},
+  close(){if(!R.conns.has(gid))return;R.conns.delete(gid);out({t:'bye',to:gid});const w=c.open;c.open=false;if(w)c._emit('close')}});return c};
+ ch.on('broadcast',{event:'m'},({payload:m})=>{if(!m||R.dead||!m.f)return;let c=R.conns.get(m.f);
+  if(m.t=='hello'){if(!c){c=mk(m.f);R.conns.set(m.f,c);onConn(c);c.open=true;c._emit('open')}out({t:'ok',to:m.f});c.seen=Date.now();return}
+  if(!c)return;c.seen=Date.now();if(m.t=='d')c._emit('data',m.d);else if(m.t=='bye'){R.conns.delete(m.f);c.open=false;c._emit('close')}});
+ await new Promise((res,rej)=>{let done=0;ch.subscribe(s=>{if(s==='SUBSCRIBED'&&!done){done=1;res()}else if((s==='CHANNEL_ERROR'||s==='TIMED_OUT')&&!done){done=1;rej(new Error(s))}});setTimeout(()=>{if(!done){done=1;rej(new Error('timeout'))}},8000)});
+ R.hb=setInterval(()=>{out({t:'hb'});const n=Date.now();for(const[gid,c]of R.conns)if(n-c.seen>12000){R.conns.delete(gid);c.open=false;c._emit('close')}},2000);
+ R.stop=()=>{R.dead=true;clearInterval(R.hb);for(const c of R.conns.values()){try{c.close()}catch(e){}}try{sb.removeChannel(ch)}catch(e){}};return R}
+// Gast: verbindet sich ueber den Kanal mit dem Host
+async function relayJoin(code){const sb=await sbClient(),ch=sb.channel('lfr-'+code,{config:{broadcast:{self:false,ack:false}}}),me=lfRid();
+ const c=lfEm({open:false,peer:'lf-'+code,label:'relay',seen:Date.now(),send(d){if(c.open)try{ch.send({type:'broadcast',event:'m',payload:{t:'d',f:me,d}})}catch(e){}},
+  close(){if(c._closed)return;c._closed=1;try{ch.send({type:'broadcast',event:'m',payload:{t:'bye',f:me}})}catch(e){}clearInterval(c._hb);clearInterval(c._hi);setTimeout(()=>{try{sb.removeChannel(ch)}catch(e){}},300);const w=c.open;c.open=false;if(w)c._emit('close')}});
+ const mine=to=>to==='*'||to===me||Array.isArray(to)&&to.includes(me);
+ ch.on('broadcast',{event:'m'},({payload:m})=>{if(!m||c._closed||m.f)return;c.seen=Date.now();
+  if(m.t=='ok'&&m.to===me&&!c.open){c.open=true;clearInterval(c._hi);c._emit('open')}else if(m.t=='d'&&c.open&&mine(m.to))c._emit('data',m.d);else if(m.t=='bye'&&mine(m.to)){c.close()}});
+ await new Promise((res,rej)=>{let done=0;ch.subscribe(s=>{if(s==='SUBSCRIBED'&&!done){done=1;res()}else if((s==='CHANNEL_ERROR'||s==='TIMED_OUT')&&!done){done=1;rej(new Error(s))}});setTimeout(()=>{if(!done){done=1;rej(new Error('timeout'))}},8000)});
+ const hi=()=>{try{ch.send({type:'broadcast',event:'m',payload:{t:'hello',f:me}})}catch(e){}};hi();c._hi=setInterval(hi,1000);
+ c._hb=setInterval(()=>{if(!c.open)return;try{ch.send({type:'broadcast',event:'m',payload:{t:'hb',f:me}})}catch(e){}if(Date.now()-c.seen>12000)c.close()},2000);
+ setTimeout(()=>{if(!c.open&&!c._closed){c._emit('error',{type:'relay-timeout'});c.close()}},9000);return c}
+// Ersatz fuer "new Peer(...)" bei Koop: erst PeerJS, sonst Supabase
+var LFRELAYONLY=(()=>{try{return localStorage.getItem('lf_relay')=='1'}catch(e){return false}})();
+function LFPeer(id){const P=lfEm({id:id||null,open:false,destroyed:false,_relay:null}),code=id&&String(id).replace(/^lf-/,'');let pj=null,pjFail=false,opened=false;
+ const markOpen=()=>{if(opened||P.destroyed)return;opened=true;P.open=true;P._emit('open',P.id)};
+ const failAll=t=>{if(P.destroyed||opened)return;P._emit('error',{type:t||'network'})};
+ if(code){relayHost(code,c=>P._emit('connection',c)).then(R=>{if(P.destroyed){R.stop();return}P._relay=R;if(pjFail)markOpen()}).catch(()=>{if(pjFail)failAll('network')})}
+ try{if(typeof Peer!='undefined'&&!LFRELAYONLY){pj=new Peer(...(id?[id]:[]));pj.on('open',()=>markOpen());pj.on('connection',c=>P._emit('connection',c));
+   pj.on('error',e=>{const t=e&&e.type;if(!opened){if(t=='unavailable-id'){P._emit('error',e);return}pjFail=true;if(code){if(P._relay)markOpen()}else{sbLib().then(()=>markOpen()).catch(()=>failAll(t))}return}
+    if(t=='peer-unavailable'||t=='webrtc'||t=='negotiation-failed'){for(const w of P._wraps||[])if(!w.open)w._toRelay()}})}else pjFail=true}catch(e){pjFail=true}
+ if(pjFail&&!code)sbLib().then(()=>markOpen()).catch(()=>failAll('network'));
+ setTimeout(()=>{if(!opened&&!P.destroyed){pjFail=true;if(code){if(P._relay)markOpen()}else sbLib().then(()=>markOpen()).catch(()=>failAll('network'))}},6000);
+ P._wraps=[];
+ P.connect=(rid,opts)=>{const W=lfEm({open:false,peer:rid,label:'wrap',_via:null}),c2=String(rid).replace(/^lf-/,'');let pc=null,sw=false;P._wraps.push(W);
+  const bind=c=>{c.on('data',d=>{if(W._via===c)W._emit('data',d)});c.on('close',()=>{if(W._via===c){W.open=false;W._emit('close')}});c.on('error',e=>{if(W._via===c&&W.open){W.open=false;W._emit('error',e)}})};
+  W._toRelay=()=>{if(sw||W.open||P.destroyed)return;sw=true;try{pc&&pc.close()}catch(e){}relayJoin(c2).then(rc=>{if(P.destroyed){rc.close();return}bind(rc);rc.on('open',()=>{if(W.open)return;W._via=rc;W.open=true;W._emit('open')});rc.on('error',e=>{if(!W.open)W._emit('error',e)})}).catch(e=>W._emit('error',{type:'network'}))};
+  W.send=d=>{if(W._via&&W.open)W._via.send(d)};W.close=()=>{try{W._via&&W._via.close()}catch(e){}try{pc&&pc.close()}catch(e){}W.open=false};
+  if(pj&&!pjFail&&pj.open){try{pc=pj.connect(rid,opts);bind(pc);pc.on('open',()=>{if(sw||W.open)return;W._via=pc;W.open=true;W._emit('open')});pc.on('error',()=>{if(!W.open)W._toRelay()})}catch(e){W._toRelay()}
+   setTimeout(()=>{if(!W.open)W._toRelay()},5000)}else W._toRelay();return W};
+ P.destroy=()=>{if(P.destroyed)return;P.destroyed=true;try{pj&&pj.destroy()}catch(e){}try{P._relay&&P._relay.stop()}catch(e){}for(const w of P._wraps)try{w.close()}catch(e){}};
+ P.disconnect=()=>{};P.reconnect=()=>{};return P}
+// Koop auch ohne PeerJS (z.B. wenn dessen Server/CDN blockiert ist): ueber Supabase
+setTimeout(()=>{try{if(typeof claude=='undefined'&&!WEB){WEB=true;doHost=webHost;doJoin=webJoin}}catch(e){}},1500);
+
+// ===================== 8) Schneller auf Handys =====================
+(function(){const mob=(()=>{try{return matchMedia('(pointer:coarse)').matches||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)}catch(e){return false}})();window.LFMOB=mob;
+ if(mob){try{if(SET.ecap==null){ECAP=4000}  // weniger Gegner gleichzeitig (in Einstellungen aenderbar)
+   const dpr=window.devicePixelRatio||1;if(dpr>=2.5&&RQDOWN<1)RQDOWN=1  // nicht in 3-facher Aufloesung zeichnen
+  }catch(e){}}
+ // ruckelt es lange, Gegner-Limit automatisch senken
+ let fr=[],lastT=0,warned=0;function mon(t){requestAnimationFrame(mon);if(!S||S.st!='play'||UI||document.hidden){fr=[];lastT=t;return}const d=t-lastT;lastT=t;if(d>0&&d<500)fr.push(d);
+  if(fr.length>=150){const avg=fr.reduce((a,b)=>a+b,0)/fr.length;fr=[];if(avg>38&&ECAP>2500){ECAP=Math.max(2500,Math.round(ECAP*.7/500)*500);if(!warned){warned=1;toast(T('Ruckelt: weniger Gegner gleichzeitig (Einstellungen: Gegner-Limit)','Lagging: fewer enemies at once (Settings: enemy limit)'))}}}}
+ requestAnimationFrame(mon)})();
 
 </script>
 </body></html>
